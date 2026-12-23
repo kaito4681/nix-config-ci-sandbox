@@ -1,0 +1,43 @@
+name: Retry unacquired runners
+
+# GitHub 側のランナー不足 (主に macOS arm64) で，ランナーが割り当てられないまま
+# 打ち切られたジョブだけを再実行する。ビルドの失敗は再実行しない。
+# 再実行では check.yml が予備のランナー (ci/nix/matrix.nix の fallback-runner) を使う。
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] PR のコードは取得も実行もしない
+    workflows: [Nix checks]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Re-run jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          # ランナーが付かずに打ち切られたジョブは，ステップが 1 つも実行されていない。
+          # ビルドが失敗したジョブ (ステップあり) が 1 つでもあれば，再実行はしない。
+          jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" --jq '.jobs[]')
+          unacquired=$(jq -r 'select(.conclusion == "cancelled" and (.steps | length) == 0) | .name' <<<"$jobs")
+          broken=$(jq -r 'select(.conclusion == "failure" and .name != "Nix checks result") | .name' <<<"$jobs")
+          if [[ -z $unacquired ]]; then
+            echo "No job was left without a runner; nothing to retry."
+            exit 0
+          fi
+          if [[ -n $broken ]]; then
+            echo "::notice::Some jobs failed on their own, not retrying: $broken"
+            exit 0
+          fi
+          echo "Re-running jobs that never got a runner: $unacquired"
+          gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" --failed

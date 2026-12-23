@@ -43,7 +43,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.evaluate.outputs.matrix) }}
-    runs-on: ${{ matrix.runner }}
+    # 2 回目以降の実行 (retry-runner.yml による再実行など) では予備のランナーを使う。
+    runs-on: ${{ github.run_attempt == '1' && matrix.runner || matrix.fallback-runner }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

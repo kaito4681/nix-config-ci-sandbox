@@ -8,6 +8,11 @@ let
     # Intel 向けの標準ランナーには latest ラベルがない。
     x86_64-darwin = "macos-26-intel";
   };
+  # 再実行のときに使うランナー。macOS arm64 は混んでいてランナーが割り当てられず
+  # 打ち切られることがあるので，別のイメージ (別のプール) に切り替える。
+  fallbackRunners = runners // {
+    aarch64-darwin = "macos-15";
+  };
   entries =
     kind: configurations: suffix:
     map (
@@ -24,6 +29,7 @@ let
       {
         inherit kind name system;
         runner = runners.${system};
+        fallback-runner = fallbackRunners.${system};
         target = "${
           if kind == "home" then "homeConfigurations" else "nixosConfigurations"
         }.${name}.${suffix}";
