@@ -5,11 +5,11 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "orca-server";
-  version = "1.4.308";
+  version = "1.4.321";
 
   src = fetchurl {
     url = "https://github.com/stablyai/orca/releases/download/v${finalAttrs.version}/orca-server-linux-x64.tar.gz";
-    hash = "sha256-wmpOmhaLHVexjPbekeOf4wtiJbymjCZsWeTo5uSOVa0=";
+    hash = "sha256-MNvajraU5ExQyfCqNf7igAl6Y9qwvOe7KAjD1wh7emw=";
   };
 
   # 同梱の Node はディレクトリ名に自身の SHA-256 を持ち，Orca が照合する．

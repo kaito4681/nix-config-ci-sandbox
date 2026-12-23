@@ -9,11 +9,11 @@ let
   sources = {
     aarch64-darwin = {
       platform = "macos_silicon";
-      hash = "sha256-Cpxu6ng6LJEaV2dywCJIhIpfRGv8dztouaUoIklfjEE=";
+      hash = "sha256-opM0HOKm5L3n3eA6uff5TkoZgbdXjpASOGTqniLOcRc=";
     };
     x86_64-linux = {
       platform = "linux";
-      hash = "sha256-RDpJBcUh3xhISAX+bnicAqv3lDW0rI/qMhnrOjEVsdU=";
+      hash = "sha256-DfUjBIlJinOYP94/FnEGjoAb7iHvk/xk3G4YbJAvAVA=";
     };
   };
   source =
@@ -22,7 +22,7 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "gwscli";
-  version = "1.0.6";
+  version = "1.0.24";
 
   src = fetchurl {
     url = "https://dl.google.com/workspace-cli/${source.platform}/gwscli";
