@@ -1,0 +1,62 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # 毎週月曜 10:29 JST。flakevuln は重いので定期実行と手動のときだけ走らせる。
+    - cron: '29 1 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # GitHub Actions の wf の危険な書き方 (権限の付けすぎ，入力の埋め込み，
+  # secret の漏れなど) を検査する。medium 以上で失敗にする。
+  zizmor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@d9186cbdca7adedf113a159fa91f725a27866771 # v31
+        with:
+          github_access_token: ${{ github.token }}
+      - name: Audit workflows
+        run: nix run --inputs-from . nixpkgs#zizmor -- --offline --min-severity medium --format github .github/
+
+  # 見えない文字や紛らわしい Unicode，AI 向け設定への埋め込みなどを探す。
+  # 日本語の全角記号などで誤検知が多いため，今はレポートだけで失敗にはしない。
+  tirith:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@d9186cbdca7adedf113a159fa91f725a27866771 # v31
+        with:
+          github_access_token: ${{ github.token }}
+      - name: Scan repository (report only)
+        run: nix run --inputs-from . nixpkgs#tirith -- scan . --exclude '.git/**' --exclude '*.pdf'
+
+  # 構成の依存に既知の脆弱性 (CVE) がないかを vulnix / grype / OSV で調べ，
+  # 実行結果のページにレポートを出す。マージは止めない。
+  flakevuln:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: tiiuae/flakevuln@91b778c4c9a6f993d74035f2d0402c360ee0f377 # main (2026-12-10)
+        with:
+          targets: |
+            homeConfigurations.lab.activationPackage
+            nixosConfigurations.lab.config.system.build.toplevel
+          # 読み込み用。書き込みはしない。
+          cachix-caches: ${{ vars.CACHIX_CACHE }}

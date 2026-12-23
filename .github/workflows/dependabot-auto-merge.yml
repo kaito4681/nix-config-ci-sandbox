@@ -6,20 +6,48 @@ permissions:
   contents: read
 
 jobs:
-  # Dependabot の PR だけ GitHub の auto-merge を有効にする。
-  # マージされるのは main の必須チェック (Nix checks result) が通ってから。
+  # flake.lock だけを変える Dependabot の PR に auto-merge を設定する。
+  # マージされるのは main の必須チェックが通ってから。GitHub Actions の更新など
+  # それ以外の Dependabot の PR は手動でマージする。
   auto-merge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+      pull-requests: read
     steps:
-      # .github/dependabot.yml で更新しているのは flake.lock (nix) だけ。
-      - name: Enable auto-merge
+      # PR 側のコードは使わず，main の action を使う (secret を渡すため)。
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Check that only flake.lock changed
+        id: files
         env:
           GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" --jq '.[].filename')
+          if [[ $files == flake.lock ]]; then
+            echo "lock-only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Changes more than flake.lock; leaving it for review:"
+            echo "$files"
+          fi
+      # Dependabot が起動した wf は Actions の secret を読めないため，
+      # 同じ値を Dependabot の secret にも登録しておく。
+      - id: bot
+        if: steps.files.outputs.lock-only == 'true'
+        uses: ./.github/actions/nix-updater
+        with:
+          client-id: ${{ secrets.NIX_UPDATER_CLIENT_ID }}
+          private-key: ${{ secrets.NIX_UPDATER_PRIVATE_KEY }}
+      # bot のトークンで設定するので，マージ後の main で push の wf が起動する。
+      - name: Enable auto-merge
+        if: steps.files.outputs.lock-only == 'true'
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: gh pr merge "$PR_URL" --auto --squash --match-head-commit "$SHA"

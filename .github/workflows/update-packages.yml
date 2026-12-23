@@ -18,8 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     outputs:
       number: ${{ steps.pr.outputs.pull-request-number }}
       sha: ${{ steps.pr.outputs.pull-request-head-sha }}
@@ -33,14 +32,21 @@ jobs:
           github_access_token: ${{ github.token }}
       - name: Update versions and source hashes and build packages
         run: nix shell --inputs-from . nixpkgs#nix-update nixpkgs#jq nixpkgs#binutils nixpkgs#gnused --command bash ci/update-packages.sh
+      # PR は bot (kaito4681-nix-updater) のトークンで作る。GITHUB_TOKEN で作ると
+      # pull_request の wf (必須チェック) が起動しない。
+      - id: bot
+        uses: ./.github/actions/nix-updater
+        with:
+          client-id: ${{ secrets.NIX_UPDATER_CLIENT_ID }}
+          private-key: ${{ secrets.NIX_UPDATER_PRIVATE_KEY }}
       - name: Create or update pull request
         id: pr
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8
         with:
+          token: ${{ steps.bot.outputs.token }}
+          author: ${{ steps.bot.outputs.name }} <${{ steps.bot.outputs.email }}>
+          committer: ${{ steps.bot.outputs.name }} <${{ steps.bot.outputs.email }}>
           branch: automation/update-packages
-          # 既定では実行者 (リポジトリ所有者) が author になるため、bot に固定する。
-          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
-          committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
           commit-message: 'chore(deps): update package versions and hashes'
           title: 'chore(deps): update package versions and hashes'
           body: |
@@ -51,25 +57,29 @@ jobs:
           # 変更がなくなったら PR を閉じてブランチを消す。
           delete-branch: true
 
-  # この wf (github-actions[bot]) が作った PR だけ auto-merge を有効にし，
-  # 必須チェック (check.yml, lint.yml) を PR のブランチで走らせる。
+  # bot だけが触った PR に auto-merge を設定する。マージは必須チェックが通ってから。
+  # auto-merge を bot のトークンで設定するので，マージ後の main で push の wf が起動する。
   auto-merge:
     needs: update
     if: needs.update.outputs.sha != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      actions: write
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - name: Enable auto-merge and run the required checks
+      - id: bot
+        uses: ./.github/actions/nix-updater
+        with:
+          client-id: ${{ secrets.NIX_UPDATER_CLIENT_ID }}
+          private-key: ${{ secrets.NIX_UPDATER_PRIVATE_KEY }}
+      - name: Enable auto-merge
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          BOT: ${{ steps.bot.outputs.name }}
           NUMBER: ${{ needs.update.outputs.number }}
           SHA: ${{ needs.update.outputs.sha }}
-        run: bash ci/merge-bot-pr.sh "$NUMBER" automation/update-packages "$SHA"
+        run: bash ci/merge-bot-pr.sh "$NUMBER" automation/update-packages "$SHA" "$BOT"
