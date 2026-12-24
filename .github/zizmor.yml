@@ -1,5 +1,0 @@
-rules:
-  # flake の input はブランチを追うので，Dependabot の待ち時間 (cooldown) は
-  # 意図して使っていない。
-  dependabot-cooldown:
-    disable: true
