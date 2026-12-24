@@ -41,6 +41,8 @@ jobs:
         with:
           github_access_token: ${{ github.token }}
       - name: Scan repository (report only)
+        # tirith は何か見つけると終了コード 2 で終わるため，ステップの失敗を無視する。
+        continue-on-error: true
         run: nix run --inputs-from . nixpkgs#tirith -- scan . --exclude '.git/**' --exclude '*.pdf'
 
   # 構成の依存に既知の脆弱性 (CVE) がないかを vulnix / grype / OSV で調べ，
