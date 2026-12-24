@@ -11,4 +11,3 @@ private:
   elif ! GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 gh repo clone kaito4681/nix-config-private private; then
     echo "Skipping private setup: nix-config-private is unavailable."
   fi
-

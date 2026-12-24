@@ -3,7 +3,6 @@
 import ctypes
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import shlex
@@ -15,7 +14,7 @@ import sys
 import tempfile
 import threading
 import time
-
+from pathlib import Path
 
 SSH = "/usr/bin/ssh"
 ARGUMENT_OPTIONS = set("BbcDEeFIiJLlmOoPpQRSWw")
@@ -53,8 +52,7 @@ END {
 
 
 def capture(args, timeout=15):
-    return subprocess.run(args, check=True, capture_output=True, text=True,
-                          timeout=timeout).stdout.rstrip("\r\n")
+    return subprocess.run(args, check=True, capture_output=True, text=True, timeout=timeout).stdout.rstrip("\r\n")
 
 
 def destination(args):
@@ -79,9 +77,12 @@ def destination(args):
 
 
 def valid_path(path):
-    return (isinstance(path, str) and path.startswith("/")
-            and len(path.encode("utf-8")) <= 8192
-            and not any(ord(char) < 32 or ord(char) == 127 for char in path))
+    return (
+        isinstance(path, str)
+        and path.startswith("/")
+        and len(path.encode("utf-8")) <= 8192
+        and not any(ord(char) < 32 or ord(char) == 127 for char in path)
+    )
 
 
 def open_code(host, path):
@@ -94,9 +95,14 @@ def open_code(host, path):
     if host is not None:
         args += ["--remote", "ssh-remote+" + host]
     # 受け取ったデータをシェルに埋め込んだり、追加の CLI フラグとして受け付けたりしない。
-    subprocess.run(args + ["--", path], check=True, timeout=15,
-                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                   stderr=subprocess.DEVNULL)
+    subprocess.run(
+        args + ["--", path],
+        check=True,
+        timeout=15,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 
 def receive_request(connection, token):
@@ -112,10 +118,13 @@ def receive_request(connection, token):
     if len(data) > MAX_REQUEST:
         raise ValueError("request too large")
     request = json.loads(data)
-    if (not isinstance(request, dict) or set(request) != {"token", "path"}
-            or not isinstance(request["token"], str)
-            or not secrets.compare_digest(request["token"].encode(), token.encode())
-            or not valid_path(request["path"])):
+    if (
+        not isinstance(request, dict)
+        or set(request) != {"token", "path"}
+        or not isinstance(request["token"], str)
+        or not secrets.compare_digest(request["token"].encode(), token.encode())
+        or not valid_path(request["path"])
+    ):
         raise ValueError("invalid request")
     return request["path"]
 
@@ -126,7 +135,7 @@ def serve(listener, stop, token, host):
     while not stop.is_set():
         try:
             connection, _ = listener.accept()
-        except socket.timeout:
+        except TimeoutError:
             continue
         with connection:
             try:
@@ -146,8 +155,7 @@ def serve(listener, stop, token, host):
 
 def ssh_session(args):
     index, interactive = destination(args)
-    if (not interactive or index != len(args) - 1
-            or not HOST.fullmatch(args[index]) or not sys.stdin.isatty()):
+    if not interactive or index != len(args) - 1 or not HOST.fullmatch(args[index]) or not sys.stdin.isatty():
         os.execv(SSH, [SSH] + args)
     host = args[index]
     options = args[:index]
@@ -181,8 +189,7 @@ def ssh_session(args):
         token = secrets.token_hex(32)
         local_socket = directory + "/s"
         control = directory + "/m"
-        shared = [SSH, "-o", "ControlMaster=auto", "-o", "ControlPersist=30s",
-                  "-o", "ControlPath=" + control]
+        shared = [SSH, "-o", "ControlMaster=auto", "-o", "ControlPersist=30s", "-o", "ControlPath=" + control]
         remote_directory = None
         stop = threading.Event()
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -193,47 +200,66 @@ def ssh_session(args):
             listener.listen(4)
             # 準備にはセッションと同じ認証済みの接続を使う。
             # この補助的な接続ではユーザー設定のフォワードを繰り返さない。
-            bootstrap = ("command -v python3 >/dev/null || { "
-                         "echo 'ghostty bridge: remote python3 is required' >&2; exit 1; }; "
-                         "umask 077; mktemp -d /tmp/gv.XXXXXXXX")
+            bootstrap = (
+                "command -v python3 >/dev/null || { "
+                "echo 'ghostty bridge: remote python3 is required' >&2; exit 1; }; "
+                "umask 077; mktemp -d /tmp/gv.XXXXXXXX"
+            )
             try:
-                result = capture(shared + ["-o", "ClearAllForwardings=yes", "-T"]
-                                 + query_options + [host, bootstrap], timeout=120)
+                result = capture(
+                    shared + ["-o", "ClearAllForwardings=yes", "-T"] + query_options + [host, bootstrap], timeout=120
+                )
             except subprocess.CalledProcessError as error:
                 raise ValueError(error.stderr.strip() or "SSH bridge bootstrap failed") from error
             remote_directory = result.splitlines()[-1] if result else ""
             if not REMOTE_DIR.fullmatch(remote_directory):
                 raise ValueError("could not create private remote socket directory")
             remote_socket = remote_directory + "/s"
-            thread = threading.Thread(target=serve,
-                                      args=(listener, stop, token, host), daemon=True)
+            thread = threading.Thread(target=serve, args=(listener, stop, token, host), daemon=True)
             thread.start()
             # リモートが選べるのはパスだけで、VS Code で開くホストは選べない。
-            script = ("export GHOSTTY_VSCODE_SOCKET=" + shlex.quote(remote_socket)
-                      + " GHOSTTY_VSCODE_TOKEN=" + shlex.quote(token)
-                      + '; "$SHELL" -l')
+            script = (
+                "export GHOSTTY_VSCODE_SOCKET="
+                + shlex.quote(remote_socket)
+                + " GHOSTTY_VSCODE_TOKEN="
+                + shlex.quote(token)
+                + '; "$SHELL" -l'
+            )
             command = "sh -c " + shlex.quote(script)
-            return subprocess.call(shared + ["-o", "ExitOnForwardFailure=yes"]
-                                   + options + ["-t", "-R", remote_socket + ":" + local_socket,
-                                                host, command])
+            return subprocess.call(
+                shared
+                + ["-o", "ExitOnForwardFailure=yes"]
+                + options
+                + ["-t", "-R", remote_socket + ":" + local_socket, host, command]
+            )
         finally:
             stop.set()
             if thread:
                 thread.join(timeout=18)
             listener.close()
             if remote_directory and REMOTE_DIR.fullmatch(remote_directory):
-                cleanup = ("rm -f -- " + shlex.quote(remote_directory + "/s")
-                           + "; rmdir -- " + shlex.quote(remote_directory))
+                cleanup = (
+                    "rm -f -- " + shlex.quote(remote_directory + "/s") + "; rmdir -- " + shlex.quote(remote_directory)
+                )
                 try:
-                    capture(shared + ["-o", "BatchMode=yes", "-o", "ClearAllForwardings=yes",
-                                      "-T"] + query_options + [host, cleanup], timeout=5)
+                    capture(
+                        shared
+                        + ["-o", "BatchMode=yes", "-o", "ClearAllForwardings=yes", "-T"]
+                        + query_options
+                        + [host, cleanup],
+                        timeout=5,
+                    )
                 except (OSError, subprocess.SubprocessError):
                     pass
             # セッションごとのマスター接続を中継の待ち受けより長く残さない。
             try:
-                subprocess.run([SSH, "-S", control, "-O", "exit", host],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                               timeout=5, check=False)
+                subprocess.run(
+                    [SSH, "-S", control, "-O", "exit", host],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=5,
+                    check=False,
+                )
             except (OSError, subprocess.SubprocessError):
                 pass
 
@@ -249,13 +275,12 @@ def process_args(pid):
     buffer = ctypes.create_string_buffer(size.value)
     if libc.sysctl(mib, 3, buffer, ctypes.byref(size), None, 0) != 0:
         raise OSError(ctypes.get_errno(), "cannot read process argv")
-    raw = buffer.raw[:size.value]
+    raw = buffer.raw[: size.value]
     count = struct.unpack_from("i", raw)[0]
     start = raw.index(b"\0", 4)
     while start < len(raw) and raw[start] == 0:
         start += 1
-    return [part.decode("utf-8", "surrogateescape")
-            for part in raw[start:].split(b"\0")[:count]]
+    return [part.decode("utf-8", "surrogateescape") for part in raw[start:].split(b"\0")[:count]]
 
 
 def process_table():
@@ -279,8 +304,8 @@ def find_ssh(pid, processes):
                 argv = process_args(current)
                 index, _ = destination(argv[1:])
                 # -T を使うバックグラウンド接続は除外する。
-                if index < len(argv) - 1 and "-T" not in argv[1:index + 1]:
-                    return argv[1:index + 2]
+                if index < len(argv) - 1 and "-T" not in argv[1 : index + 1]:
+                    return argv[1 : index + 2]
             except OSError:
                 pass
         for child, (parent, _) in processes.items():
@@ -322,10 +347,10 @@ def multiplexer_pid(pid, tty, processes):
 
 
 def open_current():
-    script = '''tell application "Ghostty"
+    script = """tell application "Ghostty"
     set t to focused terminal of selected tab of front window
     return (pid of t as text) & linefeed & (tty of t)
-end tell'''
+end tell"""
     fields = capture(["/usr/bin/osascript", "-e", script]).split("\n", 1)
     pid, tty = int(fields[0]), fields[1]
     processes = process_table()
@@ -336,8 +361,9 @@ end tell'''
         # この問い合わせではフォワードの待ち受けを開かない。パスワードを尋ねたり、
         # SSH 切断後に古い OSC 7 のディレクトリを使ったりもしない。
         script = "sock=" + shlex.quote(bridge_socket(command)) + REMOTE_CWD
-        path = capture([SSH, "-o", "BatchMode=yes", "-o", "ClearAllForwardings=yes"]
-                       + command[:-1] + ["-T", host, script])
+        path = capture(
+            [SSH, "-o", "BatchMode=yes", "-o", "ClearAllForwardings=yes"] + command[:-1] + ["-T", host, script]
+        )
         open_code(host, path)
     else:
         cwd = capture(["/usr/sbin/lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"])

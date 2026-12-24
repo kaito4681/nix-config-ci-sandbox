@@ -24,7 +24,9 @@ local M = {}
 function M.bind(mods, key, bundleID, command)
   local binding = { bundleID = bundleID }
   binding.hotkey = hs.hotkey.new(mods, key, function()
-    if binding.task and binding.task:isRunning() then return end
+    if binding.task and binding.task:isRunning() then
+      return
+    end
     -- PATH を通すためにログインシェル経由で実行する。
     binding.task = hs.task.new('/bin/zsh', function(code, _, stderr)
       if code ~= 0 then
@@ -32,7 +34,9 @@ function M.bind(mods, key, bundleID, command)
       end
       binding.task = nil
     end, { '-lc', command })
-    if binding.task then binding.task:start() end
+    if binding.task then
+      binding.task:start()
+    end
   end)
   table.insert(bindings, binding)
   watcher:start()

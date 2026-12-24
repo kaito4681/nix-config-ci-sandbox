@@ -15,7 +15,7 @@ open() {
       printf 'open: URL must not contain control characters\n' >&2
       return 1
       ;;
-    http://?*|https://?*) ;;
+    http://?* | https://?*) ;;
     *)
       printf 'open: remote sessions support HTTP(S) URLs only\n' >&2
       return 1

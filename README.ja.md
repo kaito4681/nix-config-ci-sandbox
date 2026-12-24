@@ -87,4 +87,3 @@ just show                  # 設定一覧を表示
 ```
 
 Home Manager のホスト: `lab`、`linux`、`darwin`(Apple Silicon)。
-
