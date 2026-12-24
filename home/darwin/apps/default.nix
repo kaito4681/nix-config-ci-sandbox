@@ -1,4 +1,4 @@
-{ ... }:
+_:
 
 {
   targets.darwin.defaults."org.hammerspoon.Hammerspoon".MJConfigFile =

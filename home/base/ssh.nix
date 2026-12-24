@@ -10,7 +10,7 @@ let
   # GitHub の公開鍵．GitHub Actionで更新を監視する．
   authorizedKeys = pkgs.fetchurl {
     url = "https://github.com/${githubName}.keys";
-    hash = sshKeys.hash;
+    inherit (sshKeys) hash;
   };
 in
 {
