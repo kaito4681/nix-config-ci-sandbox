@@ -19,20 +19,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      # Nix だけを入れる。バージョンは action の既定 (その時点の最新)。
       - uses: cachix/install-nix-action@d9186cbdca7adedf113a159fa91f725a27866771 # v31
         with:
           github_access_token: ${{ github.token }}
-      - name: Use Cachix
-        if: vars.CACHIX_CACHE != ''
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
-        with:
-          name: ${{ vars.CACHIX_CACHE }}
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          # Cachix に書き込むのは main のビルドだけ。
-          skipPush: ${{ github.ref != 'refs/heads/main' }}
-      - name: Check Nix formatting
+      # 手元と同じ `nix fmt` を全ファイルに実行し，書き換えが出たら失敗にする。
+      - name: Check formatting
         run: |
-          mapfile -d '' files < <(git ls-files -z '*.nix')
-          nix run --inputs-from . nixpkgs#nixfmt -- --check "${files[@]}"
-      - name: Check workflows
-        run: nix run --inputs-from . nixpkgs#actionlint
+          nix --version
+          nix fmt -- --show-diff-on-failure
