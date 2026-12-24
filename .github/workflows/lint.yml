@@ -1,4 +1,4 @@
-name: Lint
+name: lint
 
 on:
   push:
@@ -10,20 +10,16 @@ permissions:
   contents: read
 
 jobs:
-  format-and-lint:
-    # ブランチ保護の必須チェック。名前を変えるときは ruleset も直す。
-    name: Format and lint
+  lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      # Nix だけを入れる。バージョンは action の既定 (その時点の最新)。
       - uses: cachix/install-nix-action@d9186cbdca7adedf113a159fa91f725a27866771 # v31
         with:
           github_access_token: ${{ github.token }}
-      # 手元と同じ `nix fmt` を全ファイルに実行し，書き換えが出たら失敗にする。
       - name: Check formatting
         run: |
           nix --version
