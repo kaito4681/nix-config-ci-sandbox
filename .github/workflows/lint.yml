@@ -21,6 +21,4 @@ jobs:
         with:
           github_access_token: ${{ github.token }}
       - name: Check formatting
-        run: |
-          nix --version
-          nix fmt -- --show-diff-on-failure
+        run: nix fmt -- --show-diff-on-failure
