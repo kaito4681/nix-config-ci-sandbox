@@ -20,5 +20,5 @@ jobs:
       - uses: cachix/install-nix-action@d9186cbdca7adedf113a159fa91f725a27866771 # v31
         with:
           github_access_token: ${{ github.token }}
-      - name: Check formatting
+      - name: nix fmt
         run: nix fmt -- --show-diff-on-failure
