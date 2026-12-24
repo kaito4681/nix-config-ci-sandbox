@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # SSH では OSC 52、ローカルではデスクトップのクリップボードを使用
 pbcopy() {
   if [ -n "${SSH_CONNECTION:-}${SSH_CLIENT:-}" ] || { [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -t 1 ]; }; then

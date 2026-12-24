@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # SSH 接続元で URL を開く
 open() {
   if [ -z "${SSH_CONNECTION:-}${SSH_CLIENT:-}${VSCODE_IPC_HOOK_CLI:-}" ]; then

@@ -125,15 +125,15 @@ class BridgeTests(unittest.TestCase):
                     env.pop("VSCODE_IPC_HOOK_CLI", None)
                     target = directory + "/space ' $(echo injected); name"
                     args = ["/bin/zsh", "-fc", 'source "$1"; code "$2"', "zsh", str(plugin), target]
-                    result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=5)
+                    result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=5, check=False)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(opened, [("fixed-host", target)])
-                    result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=5)
+                    result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=5, check=False)
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn("too frequent", result.stderr)
                     self.assertEqual(len(opened), 1)
                     env["GHOSTTY_VSCODE_TOKEN"] = "wrong"
-                    result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=5)
+                    result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=5, check=False)
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn("invalid request", result.stderr)
                 finally:

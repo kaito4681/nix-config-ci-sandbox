@@ -120,7 +120,28 @@
       checks = forEachSystem (system: {
         pre-commit-check = git-hooks.lib.${system}.run {
           src = ./.;
-          hooks.nixfmt.enable = true;
+          hooks = {
+            nixfmt.enable = true;
+            actionlint.enable = true;
+            shellcheck = {
+              enable = true;
+              excludes = [
+                "\\.zsh$"
+                "^\\.envrc$"
+              ];
+            };
+            shfmt = {
+              enable = true;
+              entry = "${nixpkgs.lib.getExe nixpkgs.legacyPackages.${system}.shfmt} -w -l -s -i 2 -ci";
+              excludes = [ "\\.zsh$" ];
+            };
+            ruff.enable = true;
+            ruff-format.enable = true;
+            stylua.enable = true;
+            trim-trailing-whitespace.enable = true;
+            end-of-file-fixer.enable = true;
+            check-yaml.enable = true;
+          };
         };
       });
 

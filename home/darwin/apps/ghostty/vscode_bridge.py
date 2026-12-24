@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Ghostty から VS Code を開くブリッジと、SSH セッションごとの Unix ソケット中継（標準ライブラリのみ）。"""
 
 import ctypes
